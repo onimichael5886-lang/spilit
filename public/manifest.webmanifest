@@ -1,0 +1,17 @@
+{
+  "name": "Spill — Your campus. Your voice.",
+  "short_name": "Spill",
+  "description": "The campus community for honest conversations and student life.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#24113f",
+  "theme_color": "#24113f",
+  "icons": [
+    {
+      "src": "/spill-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
