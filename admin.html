@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Spill – Moderation</title>
+<style>:root{--bg:#f7f5ff;--fg:#21183b;--mut:#746c8b;--card:#fff;--line:#e8e2f4;--ac:#7048f5;--bad:#d6334a;--ok:#13885a;color-scheme:light} :root[data-theme="dark"]{--bg:#100d1b;--fg:#f4f0ff;--mut:#aaa1c2;--card:#1b1629;--line:#332a49;--ac:#a18aff;--bad:#ff7185;--ok:#42d99a;color-scheme:dark}*{box-sizing:border-box;margin:0}html,body{background:var(--bg);color:var(--fg);font:400 15px/1.55 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:30px clamp(16px,4vw,40px) 80px}h1{font-size:1.7rem;letter-spacing:-.05em;margin-bottom:6px}.m{color:var(--mut)}.bar,.tabs{display:flex;gap:10px;margin:20px 0;flex-wrap:wrap}input,select,textarea{flex:1;min-width:180px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit}button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:99px;padding:9px 16px;font-weight:700}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}button.ok{color:var(--ok)}button.bad{color:var(--bad)}.it{border:1px solid var(--line);background:var(--card);border-radius:18px;padding:17px;margin-bottom:14px;overflow-wrap:anywhere}.it img{width:100%;max-height:420px;object-fit:contain;background:#080610;border-radius:12px;margin-bottom:10px}.it .t{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:8px}.it small{color:var(--mut);display:block;margin-bottom:12px}.row{display:flex;gap:8px;flex-wrap:wrap}.tag{display:inline-block;font-size:.75rem;border:1px solid currentColor;border-radius:99px;padding:2px 10px;margin-right:6px}#msg{margin:14px 0;color:var(--mut)}.tab.active{background:var(--soft,#eee9ff);border-color:var(--ac);color:var(--ac)}.field{margin:9px 0;color:var(--mut);font-size:.88rem}.field b{color:var(--fg)}@media(max-width:560px){main{padding-top:20px}.bar input{min-width:100%}.it{padding:14px}}</style>
+</head>
+<body>
+<main>
+  <h1>Spill moderation</h1>
+  <p class="m">Review photos and reported posts. Nothing with a photo goes public until you approve it.</p>
+  <div class="bar"><input id="k" type="password" placeholder="Admin passcode" autocomplete="off"><button class="p" id="go">Load dashboard</button></div>
+  <div class="tabs"><button class="tab active" id="postsTab">Posts & moderation</button><button class="tab" id="adsTab">Advertising enquiries</button></div><div id="msg"></div><div id="list"></div>
+</main>
+<script>
+(function(){
+var SB='https://aodyhthikwnhhdgcxkie.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFvZHlodGhpa3duaGhkZ2N4a2llIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NjEyNDgsImV4cCI6MjExMTUzNzI0OH0.zKXnWFnJPLVoVvfesIktNCFcNK6u6cfAkMDl3P0jiC4';
+var $=function(s){return document.querySelector(s)};
+function rpc(fn,a){return fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(a)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.message?j.message:'Something went wrong');return j})})}
+try{$('#k').value=sessionStorage.getItem('spill-admin')||''}catch(e){}
+function msg(t){$('#msg').textContent=t}
+function act(id,a,d){return rpc('admin_set',{p_key:$('#k').value,p_id:id,p_action:a,p_days:d||1}).then(load).catch(function(e){msg(e.message)})}
+function b(t,cls,fn){var x=document.createElement('button');x.textContent=t;if(cls)x.className=cls;x.onclick=fn;return x}
+function load(){var k=$('#k').value;if(!k){msg('Enter your passcode');return}
+ rpc('admin_list',{p_key:k}).then(function(rows){try{sessionStorage.setItem('spill-admin',k)}catch(e){}
+  var l=$('#list');l.innerHTML='';msg(rows.length?rows.length+' to review':'All clear. Nothing waiting for review.');
+  rows.forEach(function(p){var c=document.createElement('div');c.className='it';
+   if(p.image_path){var im=document.createElement('img');im.alt='Submitted photo';im.src=SB+'/storage/v1/object/public/wall-images/'+p.image_path;c.appendChild(im)}
+   if(p.body){var t=document.createElement('div');t.className='t';t.textContent=p.body;c.appendChild(t)}
+   var s=document.createElement('small');var tg=document.createElement('span');tg.className='tag';tg.textContent=p.status;s.appendChild(tg);s.appendChild(document.createTextNode(p.school+' wall · '+p.reports+' reports · '+new Date(p.created_at).toLocaleString()));c.appendChild(s);
+   var r=document.createElement('div');r.className='row';
+   r.appendChild(b('Approve','ok',function(){act(p.id,'approve')}));r.appendChild(b('Hide','',function(){act(p.id,'hide')}));
+   r.appendChild(b('Delete','bad',function(){if(confirm('Delete this post for good?'))act(p.id,'delete')}));
+   r.appendChild(b('Pin 1 day','',function(){act(p.id,'pin',1)}));r.appendChild(b('Pin 7 days','',function(){act(p.id,'pin',7)}));r.appendChild(b('Mark sponsored','',function(){act(p.id,'sponsor')}));
+   c.appendChild(r);l.appendChild(c)})}).catch(function(e){msg(e.message)})}
+var current='posts';
+function loadAds(){var k=$('#k').value;if(!k){msg('Enter your passcode');return}rpc('admin_list_ad_enquiries',{p_key:k}).then(function(rows){try{sessionStorage.setItem('spill-admin',k)}catch(e){}var l=$('#list');l.innerHTML='';msg(rows.length?rows.length+' advertising enquiries':'No advertising enquiries yet.');rows.forEach(function(q){var c=document.createElement('div');c.className='it';var h=document.createElement('h3');h.textContent=q.brand_name||'Advertising enquiry';c.appendChild(h);var add=function(label,value){if(!value)return;var d=document.createElement('div');d.className='field';var b=document.createElement('b');b.textContent=label+': ';d.appendChild(b);d.appendChild(document.createTextNode(value));c.appendChild(d)};add('Status',q.status);add('Email',q.contact_email);add('Campaign',q.campaign_type);add('Audience',q.target_audience);add('Budget',q.estimated_budget);add('University wall',q.school);add('Details',q.details);add('Submitted',new Date(q.created_at).toLocaleString());var r=document.createElement('div');r.className='row';var mail=document.createElement('a');mail.href='mailto:'+encodeURIComponent(q.contact_email)+'?subject='+encodeURIComponent('Your Spill advertising enquiry');mail.textContent='Email advertiser';mail.className='wa';mail.style.cssText='background:#159b59;color:white;border-radius:99px;padding:9px 15px;text-decoration:none;font-weight:700';r.appendChild(mail);['contacted','negotiating','approved','rejected','completed'].forEach(function(st){var x=document.createElement('button');x.textContent=st.charAt(0).toUpperCase()+st.slice(1);x.onclick=function(){rpc('admin_update_ad_enquiry',{p_key:k,p_id:q.id,p_status:st}).then(loadAds).catch(function(e){msg(e.message)})};r.appendChild(x)});c.appendChild(r);l.appendChild(c)})}).catch(function(e){msg('Advertising enquiries need the Supabase setup SQL. '+e.message)})}
+function choose(tab){current=tab;$('#postsTab').classList.toggle('active',tab==='posts');$('#adsTab').classList.toggle('active',tab==='ads');if(tab==='posts')load();else loadAds()}
+$('#postsTab').onclick=function(){choose('posts')};$('#adsTab').onclick=function(){choose('ads')};
+$('#go').onclick=function(){if(current==='posts')load();else loadAds()};$('#k').addEventListener('keydown',function(e){if(e.key==='Enter'){if(current==='posts')load();else loadAds()}});
+})();
+</script>
+</body>
+</html>
