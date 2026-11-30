@@ -20,7 +20,61 @@ const notify=m=>{setToast(m);setTimeout(()=>setToast(''),2600)};
 async function load(){if(!supabase)return;setLoading(true);try{const{data,error}=await supabase.rpc('get_wall',{p_school:school.toLowerCase().replace(/[^a-z0-9]+/g,'-'),p_limit:60});if(error)throw error;if(Array.isArray(data)&&data.length)setPosts(data.map((p,i)=>({...p,tone:['lavender','peach','blue','mint'][i%4]})));}catch(e){console.warn(e);notify('Showing preview posts — connect your Supabase wall to load live posts.')}finally{setLoading(false)}}
 useEffect(()=>{load()},[school]);
 const visible=useMemo(()=>posts.filter(p=>(!p.school||String(p.school).toLowerCase().includes(school.toLowerCase())||p.id?.startsWith('d'))&&(`${p.body||''} ${p.tag||''}`).toLowerCase().includes(query.toLowerCase())),[posts,school,query]);
-async function authSubmit(e){e.preventDefault();const fd=new FormData(e.currentTarget),username=String(fd.get('username')).trim().toLowerCase(),password=String(fd.get('password'));if(!/^[a-z0-9_]{3,20}$/.test(username)){notify('Username: 3–20 letters, numbers or underscores.');return}if(password.length<8){notify('Use a password with at least 8 characters.');return}if(!supabase){notify('Add your Supabase settings before creating accounts.');return}const{data,error}=await supabase.functions.invoke('username-auth',{body:{action:authMode,username,password,school}});if(error||data?.error){notify(data?.error||error?.message||'Could not sign in.');return}if(data?.session){await supabase.auth.setSession(data.session);setUser(data.user||data.session.user);setAuthOpen(false);notify(authMode==='signup'?'Your anonymous account is ready.':'Welcome back.')}else notify('Account request completed.')}
+async function authSubmit(e) {
+  e.preventDefault();
+
+  const fd = new FormData(e.currentTarget);
+  const username = String(fd.get('username')).trim().toLowerCase();
+  const password = String(fd.get('password'));
+
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    notify('Username must be 3–20 letters, numbers or underscores.');
+    return;
+  }
+
+  if (password.length < 8) {
+    notify('Password must contain at least 8 characters.');
+    return;
+  }
+
+  if (!supabase) {
+    notify('Supabase settings are missing.');
+    return;
+  }
+
+  const { data, error } = await supabase.functions.invoke(
+    'username-auth',
+    {
+      body: { action: authMode, username, password, school }
+    }
+  );
+
+  if (error) {
+    let message = error.message;
+
+    try {
+      const response = await error.context.clone().json();
+      message = response.error || response.message || message;
+    } catch {}
+
+    notify(`Authentication error: ${error.context?.status || 'Unknown'} - ${message}`);
+    return;
+  }
+
+  if (data?.error) {
+    notify(data.error);
+    return;
+  }
+
+  if (data?.session) {
+    await supabase.auth.setSession(data.session);
+    setUser(data.user || data.session.user);
+    setAuthOpen(false);
+    notify(authMode === 'signup' ? 'Your account is ready!' : 'Welcome back!');
+  } else {
+    notify('No session was returned.');
+  }
+}
 async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null);notify('You have logged out.')}
 async function publish(){if(!draft.trim()&&!photo)return;if(!user){setAuthOpen(true);setAuthMode('login');notify('Log in to publish anonymously.');return}if(!supabase){notify('Connect Supabase to publish.');return}setLoading(true);try{let imagePath=null;if(photo){const name=crypto.randomUUID()+'.jpg';const{error:upErr}=await supabase.storage.from('wall-images').upload(name,photo,{contentType:'image/jpeg'});if(upErr)throw upErr;imagePath=name}const{error}=await supabase.rpc('create_post',{p_school:school.toLowerCase().replace(/[^a-z0-9]+/g,'-'),p_body:draft.trim(),p_image:imagePath});if(error)throw error;setDraft('');setPhoto(null);setComposer(false);notify('Your anonymous post is live.');load()}catch(e){notify(e.message||'Could not publish.')}finally{setLoading(false)}}
 async function like(p){if(!user){setAuthOpen(true);return}if(!supabase){setLiked(x=>({...x,[p.id]:!x[p.id]}));return}try{const{error}=await supabase.rpc('like_post',{p_id:p.id});if(error)throw error;setLiked(x=>({...x,[p.id]:!x[p.id]}));load()}catch(e){notify(e.message||'Could not like this post.')}}
